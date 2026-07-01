@@ -56,6 +56,51 @@ GET /api/v1/movies?keyword=Batman&page=1&page_size=20
 }
 ```
 
+## Movie image gallery
+
+圖片同步只取得 TMDb JSON 中繼資料：
+
+```powershell
+python -m app.cli sync-images --tmdb-id 27205 --include-image-language "zh,en,null"
+```
+
+```http
+GET /api/v1/movies/27205/images
+GET /api/v1/movies/27205/images?image_type=poster
+GET /api/v1/movies/27205/images?language=null
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "tmdb_id": 27205,
+    "title": "Inception",
+    "images": [
+      {
+        "image_type": "poster",
+        "file_path": "/example.jpg",
+        "original_url": "https://image.tmdb.org/t/p/original/example.jpg",
+        "aspect_ratio": 0.667,
+        "width": 1000,
+        "height": 1500,
+        "iso_639_1": "en",
+        "vote_average": 5.2,
+        "vote_count": 8
+      }
+    ]
+  },
+  "meta": {
+    "total": 1,
+    "backdrops": 0,
+    "logos": 0,
+    "posters": 1
+  }
+}
+```
+
+API 不下載或代理 `original_url` 指向的圖片。
+
 ## Hidden gems
 
 ```http

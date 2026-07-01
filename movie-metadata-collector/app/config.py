@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     tmdb_read_access_token: str | None = Field(default=None, repr=False)
     tmdb_base_url: str = "https://api.themoviedb.org/3"
+    tmdb_image_base_url: str = "https://image.tmdb.org/t/p"
     database_url: str = "sqlite:///./data/movie_metadata.db"
     tmdb_timeout_seconds: float = 10.0
     tmdb_max_retries: int = 3

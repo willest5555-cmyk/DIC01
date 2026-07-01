@@ -19,11 +19,13 @@ graph TD
         Sync["Movie Sync Service"]
         Analytics["Analytics Service"]
         Export["Export Service"]
+        ImageService["Movie Image Service"]
         Schemas["Pydantic Schemas"]
 
         subgraph data_access["Data Access"]
             MovieRepo["Movie Repository"]
             GenreRepo["Genre Repository"]
+            ImageRepo["Movie Image Repository"]
             Session["SQLAlchemy Session"]
             Models["ORM Models"]
         end
@@ -41,13 +43,17 @@ graph TD
     Sync --> Client
     Sync --> MovieRepo
     Sync --> GenreRepo
+    Sync --> ImageRepo
     API --> MovieRepo
     API --> GenreRepo
     API --> Analytics
     API --> Export
+    API --> ImageService
     API --> Schemas
     MovieRepo --> Session
     GenreRepo --> Session
+    ImageRepo --> Session
+    ImageService --> ImageRepo
     Analytics --> Session
     Export --> Session
     Session --> Models
@@ -71,11 +77,13 @@ graph LR
         SyncService["Movie Sync Service"]
         AnalyticsService["Analytics Service"]
         ExportService["Export Service"]
+        ImageService["Movie Image Service"]
     end
 
     subgraph repository_layer["Repository Layer"]
         MovieRepository["Movie Repository"]
         GenreRepository["Genre Repository"]
+        ImageRepository["Movie Image Repository"]
     end
 
     subgraph persistence["Persistence Layer"]
@@ -93,6 +101,7 @@ graph LR
     Routes --> GenreRepository
     Routes --> AnalyticsService
     Routes --> ExportService
+    Routes --> ImageService
     Routes --> Pydantic
     CLIEntry --> SyncService
     CLIEntry --> AnalyticsService
@@ -100,8 +109,11 @@ graph LR
     SyncService --> TMDbClient
     SyncService --> MovieRepository
     SyncService --> GenreRepository
+    SyncService --> ImageRepository
     MovieRepository --> DBSession
     GenreRepository --> DBSession
+    ImageRepository --> DBSession
+    ImageService --> ImageRepository
     AnalyticsService --> DBSession
     ExportService --> DBSession
     DBSession --> ORM
@@ -159,6 +171,22 @@ graph TD
 - 單片失敗會 rollback 並留下 log，不污染其他電影。
 - `tmdb_id` 使用 unique constraint，重跑同步時採更新而非重複新增。
 
+### 圖片中繼資料流程
+
+```mermaid
+graph LR
+    ImageCLI["sync-images CLI"] --> SyncService["Movie Sync Service"]
+    SyncService --> TMDbImages["TMDb Movie Images API"]
+    TMDbImages --> Metadata["backdrops, logos, posters JSON"]
+    Metadata --> ImageRepo["Movie Image Repository"]
+    ImageRepo --> ImageTable[("movie_images metadata only")]
+    ImageTable --> GalleryService["Movie Image Service"]
+    GalleryService --> GalleryAPI["GET /movies/{tmdb_id}/images"]
+    GalleryAPI --> URL["Computed TMDb CDN URL"]
+```
+
+此流程不包含圖片下載、代理、快取或 BLOB 儲存。
+
 ## 4. 電影列表 API 時序
 
 以 `GET /api/v1/movies?genre=Action` 為例。
@@ -190,6 +218,7 @@ erDiagram
     MOVIES ||--o{ MOVIE_GENRES : has
     GENRES ||--o{ MOVIE_GENRES : classifies
     MOVIES ||--o{ MOVIE_CREDITS : has
+    MOVIES ||--o{ MOVIE_IMAGES : has
     PEOPLE ||--o{ MOVIE_CREDITS : receives
     SYNC_RUNS ||--o{ SYNC_ERRORS : records
 
@@ -239,6 +268,21 @@ erDiagram
         int display_order
     }
 
+    MOVIE_IMAGES {
+        int id PK
+        int movie_id FK
+        string image_type
+        string file_path
+        float aspect_ratio
+        int width
+        int height
+        string iso_639_1
+        float vote_average
+        int vote_count
+        datetime collected_at
+        datetime updated_at
+    }
+
     SYNC_RUNS {
         int id PK
         string sync_type
@@ -281,6 +325,7 @@ CLI
     ├── sync-popular
     ├── sync-search
     ├── sync-movie
+    ├── sync-images
     ├── export-movies
     └── analyze
 ```

@@ -16,6 +16,10 @@
 
 任務開始時先 commit 一筆狀態為 `running` 的 `sync_runs`。類型同步是一筆短交易；電影批次則以單部電影為交易界線：detail 與 credits 都成功且完成正規化後才 commit。若單片失敗，先 rollback 電影變更，再用新 transaction 寫入 `sync_errors` 並繼續下一片。最後更新 run 狀態與總計數。這個策略讓失敗稽核紀錄不會被資料 rollback 一併清除。
 
+## 圖片中繼資料邊界
+
+`sync-images` 使用既有 TMDb client、MovieSyncService 與 sync audit，將 API 回傳的 backdrops、logos、posters 交給 MovieImageRepository upsert。MovieImageService 只負責 gallery 查詢與 URL 組合。SQLite 不保存圖片 binary，FastAPI 也不代理或快取 CDN 回應。
+
 ## Retry 邊界
 
 只重試 transport error、HTTP 429 與 5xx；401、404 等非暫時錯誤立即回報。預設最多三次並採 `base_delay * 2^attempt`。API Token 永不進入 log。

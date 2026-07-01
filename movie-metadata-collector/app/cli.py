@@ -44,6 +44,21 @@ def build_parser() -> argparse.ArgumentParser:
     movie.add_argument("--tmdb-id", required=True, type=_positive_int)
     _add_language(movie)
 
+    images = subparsers.add_parser(
+        "sync-images", help="Collect image metadata for one local movie"
+    )
+    images.add_argument("--tmdb-id", required=True, type=_positive_int)
+    images.add_argument(
+        "--language",
+        default=None,
+        help="Optional TMDb locale, for example zh-TW",
+    )
+    images.add_argument(
+        "--include-image-language",
+        default=None,
+        help="Optional comma-separated image languages, for example zh,en,null",
+    )
+
     export = subparsers.add_parser("export-movies", help="Export local movies to CSV")
     export.add_argument("--output", default="exports/movies.csv")
 
@@ -108,6 +123,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                     report = sync.sync_search(args.query, args.pages, args.language)
                 elif args.command == "sync-movie":
                     report = sync.sync_movie(args.tmdb_id, args.language)
+                elif args.command == "sync-images":
+                    report = sync.sync_images(
+                        args.tmdb_id,
+                        language=args.language,
+                        include_image_language=args.include_image_language,
+                    )
                 else:
                     raise RuntimeError(f"Unsupported command: {args.command}")
                 logger.info("Sync result: %s", report.to_dict())

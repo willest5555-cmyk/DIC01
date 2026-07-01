@@ -8,6 +8,7 @@
 
 - 蒐集熱門電影、片名搜尋結果或指定 TMDb ID
 - 自動取得電影詳情、導演、演員與類型
+- 同步 TMDb 電影圖片中繼資料，提供唯讀 Gallery API 與原始圖片 URL
 - 可重複執行的 idempotent upsert，不重複建立電影
 - `sync_runs` 與 `sync_errors` 保存每次同步狀態、計數、參數及失敗明細
 - timeout、指數退避重試、HTTP 錯誤與 rate limit 處理
@@ -111,6 +112,7 @@ Copy-Item .env.example .env
 ```env
 TMDB_READ_ACCESS_TOKEN=貼上你的_read_access_token
 TMDB_BASE_URL=https://api.themoviedb.org/3
+TMDB_IMAGE_BASE_URL=https://image.tmdb.org/t/p
 DATABASE_URL=sqlite:///./data/movie_metadata.db
 ```
 
@@ -124,6 +126,7 @@ python -m app.cli sync-genres
 python -m app.cli sync-popular --pages 3
 python -m app.cli sync-search --query "Inception" --pages 1
 python -m app.cli sync-movie --tmdb-id 27205
+python -m app.cli sync-images --tmdb-id 27205 --include-image-language "zh,en,null"
 ```
 
 缺少 Token 時，只有同步指令會清楚失敗；查詢本機資料、API、匯出和分析仍可使用。
@@ -147,6 +150,7 @@ python -m app.cli sync-genres [--language zh-TW]
 python -m app.cli sync-popular [--pages 3] [--language zh-TW]
 python -m app.cli sync-search --query "Inception" [--pages 1]
 python -m app.cli sync-movie --tmdb-id 27205
+python -m app.cli sync-images --tmdb-id 27205 [--include-image-language "zh,en,null"]
 python -m app.cli export-movies --output exports/movies.csv
 python -m app.cli analyze
 ```
@@ -160,6 +164,8 @@ GET /api/v1/movies?keyword=Batman&page=1&page_size=20
 GET /api/v1/movies?genre=Action&min_vote_average=7.5
 GET /api/v1/movies?year=2025&sort_by=popularity&sort_order=desc
 GET /api/v1/movies/27205
+GET /api/v1/movies/27205/images
+GET /api/v1/movies/27205/images?image_type=poster&language=zh
 GET /api/v1/genres
 GET /api/v1/stats/overview
 GET /api/v1/stats/genres
@@ -170,6 +176,25 @@ GET /api/v1/export/movies.csv
 ```
 
 成功回應使用 `{ "success": true, "data": ..., "meta": ... }`；預期錯誤使用 `{ "success": false, "error": { "code": ..., "message": ... } }`。更多範例見 [docs/api_examples.md](docs/api_examples.md)。
+
+## TMDb Movie Image Gallery
+
+先同步已存在於本機資料庫的電影圖片中繼資料：
+
+```powershell
+python -m app.cli sync-images --tmdb-id 27205
+python -m app.cli sync-images --tmdb-id 27205 --include-image-language "zh,en,null"
+```
+
+再透過 API 取得 gallery：
+
+```http
+GET /api/v1/movies/27205/images
+GET /api/v1/movies/27205/images?image_type=backdrop
+GET /api/v1/movies/27205/images?language=null
+```
+
+資料庫只保存 `file_path`、類型、尺寸、語言、評分與稽核時間。`original_url` 於 API 回應時依 `TMDB_IMAGE_BASE_URL` 動態組合；本專案不下載、不代理、不快取、不以 BLOB 保存 TMDb 圖片。圖片 endpoint 與 URL 組合方式依 [TMDb Movie Images API](https://developer.themoviedb.org/reference/movie-images) 及 [TMDb Image Basics](https://developer.themoviedb.org/docs/image-basics) 實作。
 
 ## CSV 匯出
 
@@ -222,6 +247,7 @@ exports/               # 產出 CSV（不進 Git）
 - API route 不直接撰寫 SQL；query 置於 repository，流程置於 service。
 - TMDb `tmdb_id` 有 unique constraint，重跑採更新而非重複插入。
 - 每次同步先建立 `sync_runs`，完成後寫入狀態與計數；單片及頁面錯誤另存於 `sync_errors`。
+- 圖片以 `(movie_id, image_type, file_path)` 唯一鍵 upsert，重跑不產生重複中繼資料。
 - 上游缺少 overview、poster、runtime 等值時保留 `NULL`，不製造假值。
 - 無效日期安全轉為 `NULL`；保留原始語言與原始片名以利追溯。
 - 每部電影個別 commit；批次中的壞資料 rollback 後記錄 log，其他電影繼續。
@@ -231,7 +257,7 @@ exports/               # 產出 CSV（不進 Git）
 
 ## TMDb 使用與限制
 
-本專案不爬取 TMDb HTML，不使用 Selenium 或 Playwright；所有遠端資料皆經官方 API。請遵循 TMDb attribution 與 API 使用條款。大量同步時應降低 pages、尊重 rate limit，遇 `429` 或暫時性 `5xx` 時程式會指數退避重試。
+本專案不爬取 TMDb HTML，不使用 Selenium 或 Playwright；所有遠端資料皆經官方 API。圖片功能只提供 TMDb CDN URL，不重新散布圖片檔案。請遵循 TMDb attribution 與 API 使用條款。大量同步時應降低 pages、尊重 rate limit，遇 `429` 或暫時性 `5xx` 時程式會指數退避重試。
 
 ## 後續方向
 

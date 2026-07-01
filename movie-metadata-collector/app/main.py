@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api.routes import export, genres, health, movies, stats
+from app.api.routes import export, genres, health, images, movies, stats
 from app.config import get_settings
 from app.db.database import init_db
 from app.main_errors import AppError
@@ -76,6 +76,7 @@ async def unexpected_error_handler(_: Request, exc: Exception) -> JSONResponse:
 
 app.include_router(health.router)
 app.include_router(movies.router)
+app.include_router(images.router)
 app.include_router(genres.router)
 app.include_router(stats.router)
 app.include_router(export.router)

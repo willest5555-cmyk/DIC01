@@ -489,3 +489,55 @@ Movie API               http://127.0.0.1:8000/api/v1/movies
 ```
 
 Ruff 是唯一未能在本機執行完成的檢查，原因為 Windows Application Control 政策，而非 lint 指令或專案載入失敗。
+
+## 9. TMDb Movie Image Gallery（2026-07-01）
+
+### 9.1 修改前基線
+
+依序完成專案結構、ORM、database、TMDb client、同步 service、repositories、routes、schemas、CLI、config、tests、README 與 migration 狀態盤點。專案沒有 Alembic；既有 SQLite 使用 `Base.metadata.create_all()`，因此本次只新增資料表，不刪除或重建資料庫。
+
+```powershell
+python -m pytest -q
+python -m ruff check .
+```
+
+基線結果：`20 passed`，Ruff `All checks passed`。
+
+### 9.2 實作內容
+
+- 新增 `movie_images` ORM model，只保存 image type、file path、尺寸、語言、評分及時間戳。
+- 唯一鍵為 `(movie_id, image_type, file_path)`。
+- TMDb client 新增 `GET /movie/{movie_id}/images` metadata 請求。
+- MovieImageRepository 負責 snapshot upsert、去重與 stale metadata 清理。
+- `MovieSyncService.sync_images()` 沿用 `sync_runs`／`sync_errors`。
+- CLI 新增 `sync-images --tmdb-id ...`。
+- FastAPI 新增 `GET /api/v1/movies/{tmdb_id}/images`。
+- API 可用 `image_type` 與 `language` 篩選，並回傳動態組合的 original URL。
+- `.env.example` 新增非機密的 `TMDB_IMAGE_BASE_URL`；既有 `.env` 未覆寫。
+
+### 9.3 安全邊界
+
+本功能不下載、代理、快取或重新散布圖片，不建立 BLOB 欄位，不使用瀏覽器自動化或 HTML 爬蟲。測試明確檢查 image table 不含 `blob`、`binary`、`content`、`data` 欄位；所有測試使用 mock，不讀取或輸出真實 Token。
+
+### 9.4 自動化驗證
+
+```powershell
+python -m pytest -q
+python -m ruff check .
+```
+
+實作後結果：`26 passed`，Ruff `All checks passed`。
+
+### 9.5 Schema、OpenAPI 與 live 驗證
+
+```powershell
+python -m app.cli init-db
+python -m app.cli sync-images --help
+python -m compileall -q app tests
+```
+
+結果：既有 SQLite 未刪除或重建，`create_all` 新增 `movie_images`。實際欄位為 `id`、`movie_id`、`image_type`、`file_path`、`aspect_ratio`、`width`、`height`、`iso_639_1`、`vote_average`、`vote_count`、`collected_at`、`updated_at`。
+
+OpenAPI 已包含 `/api/v1/movies/{tmdb_id}/images` 與 `MovieImageGalleryResponse`；對本機已有但尚未同步圖片的電影呼叫 gallery，回傳 HTTP 200 與空集合。
+
+第一次 live command 使用 TMDb 27205，但該電影不存在目前正式 SQLite（只存在測試 fixture），因此依資料完整性規則拒絕建立孤兒 image rows，並正確留下 failed `sync_run #4`。改用正式資料庫既有的 TMDb 1169516 時，外部網路核准停在命令啟動層，沒有建立 Python 程序、沒有新增 sync run，也沒有下載圖片。所有功能行為已由 mock integration tests 完整驗證。

@@ -9,11 +9,16 @@ from sqlalchemy.orm import Session
 
 from app.db.models import SyncRun
 from app.repositories.genre_repository import GenreRepository
+from app.repositories.image_repository import MovieImageRepository
 from app.repositories.movie_repository import MovieRepository
 from app.repositories.sync_repository import SyncRepository
 from app.services.tmdb_client import TMDbClient
 
 logger = logging.getLogger(__name__)
+
+
+class MovieNotFoundForImageSyncError(ValueError):
+    """Raised when image metadata has no local movie owner."""
 
 
 @dataclass
@@ -41,6 +46,7 @@ class MovieSyncService:
         self.client = client
         self.movies = MovieRepository(session)
         self.genres = GenreRepository(session)
+        self.images = MovieImageRepository(session)
         self.sync_runs = SyncRepository(session)
 
     def sync_genres(self, language: str = "zh-TW") -> SyncReport:
@@ -94,6 +100,52 @@ class MovieSyncService:
             "movie", {"tmdb_id": tmdb_id, "language": language}
         )
         report = self._sync_movie_item(sync_run, tmdb_id, language)
+        return self._finish_run(sync_run, report)
+
+    def sync_images(
+        self,
+        tmdb_id: int,
+        *,
+        language: str | None = None,
+        include_image_language: str | None = None,
+    ) -> SyncReport:
+        """Synchronize image metadata for one locally collected movie."""
+
+        parameters: dict[str, Any] = {"tmdb_id": tmdb_id}
+        if language is not None:
+            parameters["language"] = language
+        if include_image_language is not None:
+            parameters["include_image_language"] = include_image_language
+        sync_run = self._start_run("images", parameters)
+        report = SyncReport()
+        try:
+            movie = self.images.get_movie_by_tmdb_id(tmdb_id)
+            if movie is None:
+                raise MovieNotFoundForImageSyncError(
+                    f"TMDb movie {tmdb_id} must be synchronized before its images"
+                )
+            payload = self.client.get_movie_images(
+                tmdb_id,
+                language=language,
+                include_image_language=include_image_language,
+            )
+            stats = self.images.sync_snapshot(movie, payload)
+            report.requested = stats.requested
+            report.created = stats.created
+            report.updated = stats.updated
+            report.skipped = stats.skipped
+            self.session.commit()
+        except Exception as exc:
+            self.session.rollback()
+            report.failed = 1
+            self._record_error(
+                sync_run,
+                exc,
+                stage="images",
+                tmdb_id=tmdb_id,
+            )
+            logger.exception("Failed to synchronize images for TMDb movie %s", tmdb_id)
+            return self._finish_run(sync_run, report, status="failed")
         return self._finish_run(sync_run, report)
 
     def _sync_pages(

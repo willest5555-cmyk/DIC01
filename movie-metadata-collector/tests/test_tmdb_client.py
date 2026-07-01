@@ -85,3 +85,26 @@ def test_non_retryable_api_error_is_mapped() -> None:
     with pytest.raises(TMDbAPIError, match="401: Invalid token"):
         client.get_genres()
     client.close()
+
+
+def test_movie_images_fetches_metadata_endpoint_with_language_filters() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/3/movie/27205/images"
+        assert request.url.params["language"] == "zh-TW"
+        assert request.url.params["include_image_language"] == "zh,en,null"
+        return httpx.Response(
+            200,
+            json={"id": 27205, "backdrops": [], "logos": [], "posters": []},
+        )
+
+    client = TMDbClient(
+        token="test", settings=settings(), transport=httpx.MockTransport(handler)
+    )
+    payload = client.get_movie_images(
+        27205,
+        language="zh-TW",
+        include_image_language="zh,en,null",
+    )
+
+    assert payload["id"] == 27205
+    client.close()

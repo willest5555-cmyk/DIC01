@@ -61,6 +61,9 @@ class Movie(Base):
     credits: Mapped[list["MovieCredit"]] = relationship(
         back_populates="movie", cascade="all, delete-orphan", lazy="selectin"
     )
+    images: Mapped[list["MovieImage"]] = relationship(
+        back_populates="movie", cascade="all, delete-orphan", lazy="selectin"
+    )
 
 
 class Genre(Base):
@@ -111,6 +114,38 @@ class MovieCredit(Base):
 
     movie: Mapped[Movie] = relationship(back_populates="credits")
     person: Mapped[Person] = relationship(back_populates="credits", lazy="joined")
+
+
+class MovieImage(Base):
+    """TMDb image metadata; no image binary data is stored locally."""
+
+    __tablename__ = "movie_images"
+    __table_args__ = (
+        UniqueConstraint(
+            "movie_id", "image_type", "file_path", name="uq_movie_image_path"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    image_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    file_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    aspect_ratio: Mapped[float | None] = mapped_column(Float)
+    width: Mapped[int | None] = mapped_column(Integer)
+    height: Mapped[int | None] = mapped_column(Integer)
+    iso_639_1: Mapped[str | None] = mapped_column(String(20), index=True)
+    vote_average: Mapped[float | None] = mapped_column(Float)
+    vote_count: Mapped[int | None] = mapped_column(Integer)
+    collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+    movie: Mapped[Movie] = relationship(back_populates="images")
 
 
 class SyncRun(Base):

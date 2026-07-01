@@ -118,6 +118,22 @@ class TMDbClient:
 
         return self._request(f"/movie/{tmdb_id}/credits", {"language": language})
 
+    def get_movie_images(
+        self,
+        tmdb_id: int,
+        *,
+        language: str | None = None,
+        include_image_language: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch movie image metadata without downloading image files."""
+
+        params: dict[str, Any] = {}
+        if language is not None:
+            params["language"] = language
+        if include_image_language is not None:
+            params["include_image_language"] = include_image_language
+        return self._request(f"/movie/{tmdb_id}/images", params)
+
     def get_genres(self, language: str = "zh-TW") -> dict[str, Any]:
         """Fetch the movie genre dictionary."""
 

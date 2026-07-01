@@ -16,14 +16,32 @@
 
 連接電影與人物。`credit_type` 是 `cast` 或 `crew`；演員保留 `character_name` 與 `display_order`，本版 crew 只收藏 `job = Director` 的資料。
 
+## `movie_images`
+
+保存 TMDb Movie Images API 回傳的圖片中繼資料，不保存圖片 binary。
+
+| 欄位 | 說明 |
+|---|---|
+| `id` | 內部主鍵 |
+| `movie_id` | 對應 `movies.id` |
+| `image_type` | `backdrop`、`logo` 或 `poster` |
+| `file_path` | TMDb CDN 相對路徑 |
+| `aspect_ratio` | 圖片比例 |
+| `width` / `height` | 原始尺寸 |
+| `iso_639_1` | 圖片語言；無語言時為 NULL |
+| `vote_average` / `vote_count` | TMDb 圖片評分資訊 |
+| `collected_at` / `updated_at` | 同步稽核時間 |
+
+`(movie_id, image_type, file_path)` 是唯一鍵。資料表沒有 BLOB、binary、content 或圖片檔案欄位。
+
 ## `sync_runs`
 
-每次 `sync-genres`、`sync-popular`、`sync-search` 或 `sync-movie` 都會先建立一筆任務紀錄。
+每次 `sync-genres`、`sync-popular`、`sync-search`、`sync-movie` 或 `sync-images` 都會先建立一筆任務紀錄。
 
 | 欄位 | 說明 |
 |---|---|
 | `id` | 同步任務主鍵，也是 CLI 回傳的 `sync_run_id` |
-| `sync_type` | `genres`、`popular`、`search` 或 `movie` |
+| `sync_type` | `genres`、`popular`、`search`、`movie` 或 `images` |
 | `status` | `running`、`succeeded`、`completed_with_errors` 或 `failed` |
 | `parameters` | JSON 格式的 pages、language、query 或 tmdb_id |
 | `requested` | 嘗試處理的電影／類型筆數 |
