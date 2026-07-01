@@ -1,12 +1,11 @@
 """Read-side service for movie image galleries and safe TMDb URLs."""
 
-from urllib.parse import quote
-
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db.models import Movie, MovieImage
 from app.repositories.image_repository import MovieImageRepository
+from app.utils.image_url import build_tmdb_image_url
 
 
 class MovieImageService:
@@ -32,5 +31,11 @@ class MovieImageService:
     def original_url(self, file_path: str) -> str:
         """Build an original-size TMDb CDN URL from a metadata file path."""
 
-        safe_path = quote(file_path.lstrip("/"), safe="/._-")
-        return f"{self.settings.tmdb_image_base_url.rstrip('/')}/original/{safe_path}"
+        url = build_tmdb_image_url(
+            self.settings.tmdb_image_base_url,
+            file_path,
+            size="original",
+        )
+        if url is None:  # file_path is required by the ORM; keeps the return type strict.
+            raise ValueError("Movie image file_path is required")
+        return url

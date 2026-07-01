@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     tmdb_read_access_token: str | None = Field(default=None, repr=False)
     tmdb_base_url: str = "https://api.themoviedb.org/3"
     tmdb_image_base_url: str = "https://image.tmdb.org/t/p"
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
     database_url: str = "sqlite:///./data/movie_metadata.db"
     tmdb_timeout_seconds: float = 10.0
     tmdb_max_retries: int = 3

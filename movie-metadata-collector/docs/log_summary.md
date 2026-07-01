@@ -541,3 +541,28 @@ python -m compileall -q app tests
 OpenAPI 已包含 `/api/v1/movies/{tmdb_id}/images` 與 `MovieImageGalleryResponse`；對本機已有但尚未同步圖片的電影呼叫 gallery，回傳 HTTP 200 與空集合。
 
 第一次 live command 使用 TMDb 27205，但該電影不存在目前正式 SQLite（只存在測試 fixture），因此依資料完整性規則拒絕建立孤兒 image rows，並正確留下 failed `sync_run #4`。改用正式資料庫既有的 TMDb 1169516 時，外部網路核准停在命令啟動層，沒有建立 Python 程序、沒有新增 sync run，也沒有下載圖片。所有功能行為已由 mock integration tests 完整驗證。
+
+## 10. Vue 3 電影展示首頁（2026-07-01）
+
+### 10.1 實作內容
+
+- 建立獨立 `frontend/`，使用 Vue 3、Vite、TypeScript 與原生 CSS。
+- 首頁支援關鍵字搜尋、類型／年份／最低評分篩選、排序、分頁及重新載入。
+- 電影卡片提供 poster fallback、評分、年份與類型；詳情視窗整合電影 detail 與 image gallery API。
+- 建立 typed API client、loading／empty／error 狀態、搜尋 debounce、響應式版面與 reduced-motion 支援。
+- 電影列表與詳情補上安全組合的 `poster_url`、`backdrop_url`；既有欄位與 response envelope 保持相容。
+- FastAPI 加入可設定的本機 Vite CORS origins，未新增平行 app、資料庫或同步流程。
+
+### 10.2 驗證結果
+
+```powershell
+python -m pytest -q
+python -m ruff check .
+cd frontend
+npm.cmd run type-check
+npm.cmd run build
+```
+
+後端結果為 `29 passed`、Ruff `All checks passed`；前端 TypeScript 檢查與 Vite production build 均成功。背景啟動後，`/health`、電影列表 API 與 Vue 首頁皆回應 HTTP 200，API 對 `http://127.0.0.1:5173` 正確回傳 CORS header。內建 in-app browser 當下不可用，因此沒有宣稱完成瀏覽器自動點擊測試。
+
+詳情 API live 驗證曾發現 `MovieDetail` 重複傳入 `backdrop_path` 而回傳 HTTP 500；移除重複參數並加入既有電影詳情回歸測試後，`GET /api/v1/movies/1169516` 已回傳 HTTP 200，且包含正確的 `poster_url` 與 `backdrop_url`。

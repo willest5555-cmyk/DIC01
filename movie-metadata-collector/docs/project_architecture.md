@@ -10,10 +10,12 @@
 graph TD
     subgraph external["External"]
         TMDb["TMDb API"]
+        Browser["Browser"]
     end
 
     subgraph application["Movie Metadata Collector"]
         CLI["Command Line Interface"]
+        Vue["Vue 3 + TypeScript SPA"]
         API["FastAPI Routes"]
         Client["TMDb Client"]
         Sync["Movie Sync Service"]
@@ -37,6 +39,9 @@ graph TD
     end
 
     TMDb <-->|"HTTPS JSON"| Client
+    Browser --> Vue
+    Vue -->|"REST JSON"| API
+    Vue -->|"Image URL"| TMDb
     CLI --> Sync
     CLI --> Analytics
     CLI --> Export
@@ -314,6 +319,14 @@ erDiagram
 ## 6. 主要執行入口
 
 ```text
+Vue 3
+└── frontend/src/main.ts
+    └── App.vue
+        ├── SearchFilters
+        ├── MovieCard
+        ├── PaginationControls
+        └── MovieDetailModal
+
 FastAPI
 └── app/main.py
     └── app/api/routes/*

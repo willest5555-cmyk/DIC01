@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.cli import build_parser
 from app.db.models import MovieImage, SyncError, SyncRun
 from app.services.movie_sync_service import MovieSyncService
+from app.utils.image_url import build_tmdb_image_url
 
 
 class FakeImageClient:
@@ -168,3 +169,14 @@ def test_image_gallery_openapi_and_cli_contract(client) -> None:
     assert args.command == "sync-images"
     assert args.tmdb_id == 27205
     assert args.include_image_language == "zh,en,null"
+
+
+def test_image_url_builder_rejects_unknown_sizes() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="Unsupported TMDb image size"):
+        build_tmdb_image_url(
+            "https://image.tmdb.org/t/p",
+            "/poster.jpg",
+            size="javascript:alert(1)",
+        )

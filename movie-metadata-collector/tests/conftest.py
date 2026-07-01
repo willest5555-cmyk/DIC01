@@ -37,6 +37,8 @@ def seeded_db(db: Session) -> Session:
                 popularity=90.0,
                 vote_average=8.4,
                 vote_count=35000,
+                poster_path="/inception-poster.jpg",
+                backdrop_path="/inception-backdrop.jpg",
                 genres=[action],
             ),
             Movie(

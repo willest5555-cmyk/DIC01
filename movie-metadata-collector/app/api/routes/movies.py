@@ -13,8 +13,8 @@ from app.schemas.movie import (
     MovieDetailResponse,
     MovieListMeta,
     MovieListResponse,
-    MovieSummary,
     movie_detail_from_orm,
+    movie_summary_from_orm,
 )
 
 router = APIRouter(prefix="/api/v1/movies", tags=["movies"])
@@ -60,7 +60,7 @@ def list_movies(
         sort_order=sort_order,
     )
     return MovieListResponse(
-        data=[MovieSummary.model_validate(movie) for movie in movies],
+        data=[movie_summary_from_orm(movie) for movie in movies],
         meta=MovieListMeta(
             page=page,
             page_size=page_size,

@@ -13,6 +13,7 @@
 - `sync_runs` 與 `sync_errors` 保存每次同步狀態、計數、參數及失敗明細
 - timeout、指數退避重試、HTTP 錯誤與 rate limit 處理
 - 電影篩選、排序、分頁、詳情與類型 REST API
+- Vue 3 + TypeScript 電影首頁，支援搜尋、篩選、排序、分頁與圖片詳情
 - 類型、年份、評分、冷門佳片與缺漏值統計
 - UTF-8 BOM CSV 匯出，Excel 可直接開啟中文
 - pytest mock 測試；測試不會呼叫真實 TMDb API
@@ -142,6 +143,26 @@ python -m uvicorn app.main:app --reload
 - ReDoc：<http://127.0.0.1:8000/redoc>
 - 健康檢查：<http://127.0.0.1:8000/health>
 
+## 啟動 Vue 電影首頁
+
+先保留 FastAPI 在 `8000` 埠執行，再開啟另一個 PowerShell：
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+開啟 <http://127.0.0.1:5173>。首頁提供關鍵字搜尋、類型／年份／最低評分篩選、排序、分頁，以及電影詳情與圖片燈箱。開發伺服器預設連線 `http://127.0.0.1:8000`；若後端位址不同，將 `frontend/.env.example` 複製為 `frontend/.env` 並調整 `VITE_API_BASE_URL`。
+
+正式建置與型別檢查：
+
+```powershell
+cd frontend
+npm.cmd run type-check
+npm.cmd run build
+```
+
 ## CLI 指令
 
 ```text
@@ -236,6 +257,10 @@ app/
 ├── cli.py
 ├── config.py
 └── main.py
+frontend/              # Vue 3、Vite、TypeScript 單頁應用
+├── src/api/           # FastAPI typed client
+├── src/components/    # 搜尋、卡片、分頁、詳情元件
+└── src/types/         # 前後端資料型別
 tests/                 # mock 與整合測試
 docs/                  # 架構、schema、API 範例
 data/                  # SQLite runtime data（不進 Git）
@@ -263,7 +288,7 @@ exports/               # 產出 CSV（不進 Git）
 
 - PostgreSQL 與 Alembic migration
 - 排程增量更新與同步工作紀錄
-- Streamlit / Vue 資料儀表板
+- 進階統計圖表與收藏清單
 - Docker Compose 開發環境
 - GitHub Actions lint 與測試
 - 欄位級資料品質規則與觀測指標

@@ -4,6 +4,7 @@
 
 | Layer | Responsibility |
 |---|---|
+| `frontend` | Vue 3 UI、互動狀態、typed API client |
 | `api/routes` | HTTP 參數、status code、response envelope |
 | `services` | TMDb 整合、ETL 流程、分析與匯出規則 |
 | `repositories` | SQLAlchemy 查詢、filter、upsert |
@@ -11,6 +12,10 @@
 | `schemas` | 對外 Pydantic contract |
 
 依賴方向由 HTTP/CLI 向 service、repository、database 單向前進。FastAPI route 不知道 TMDb 的傳輸細節，TMDb client 也不知道資料庫，因此可分別測試和替換。
+
+## 前端整合邊界
+
+`frontend/` 是獨立的 Vue 3 + TypeScript SPA，以 `VITE_API_BASE_URL` 呼叫既有 FastAPI，不直接讀取 SQLite 或 TMDb。電影列表回應額外提供 `poster_url` 與 `backdrop_url`，URL 由後端依安全白名單組合；圖片二進位仍由瀏覽器直接向 TMDb CDN 載入。FastAPI CORS 僅開放設定中的前端 origin，預設為本機 Vite 的 `localhost:5173` 與 `127.0.0.1:5173`。
 
 ## 交易策略
 

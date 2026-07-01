@@ -12,6 +12,12 @@ def test_movie_list_filters_and_paginates(client: TestClient) -> None:
     payload = response.json()
     assert payload["success"] is True
     assert payload["data"][0]["title"] == "Inception"
+    assert payload["data"][0]["poster_url"].endswith(
+        "/w500/inception-poster.jpg"
+    )
+    assert payload["data"][0]["backdrop_url"].endswith(
+        "/w1280/inception-backdrop.jpg"
+    )
     assert payload["meta"] == {"page": 1, "page_size": 1, "total": 1, "total_pages": 1}
 
 
@@ -62,6 +68,20 @@ def test_movie_list_sorts_in_both_directions(client: TestClient) -> None:
     ]
 
 
+def test_existing_movie_detail_includes_image_urls(client: TestClient) -> None:
+    response = client.get("/api/v1/movies/27205")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["success"] is True
+    assert payload["data"]["title"] == "Inception"
+    assert payload["data"]["backdrop_path"] == "/inception-backdrop.jpg"
+    assert payload["data"]["poster_url"].endswith("/w500/inception-poster.jpg")
+    assert payload["data"]["backdrop_url"].endswith(
+        "/w1280/inception-backdrop.jpg"
+    )
+
+
 def test_missing_movie_uses_standard_error_shape(client: TestClient) -> None:
     response = client.get("/api/v1/movies/999999")
     assert response.status_code == 404
@@ -106,3 +126,13 @@ def test_movies_openapi_documents_queries_and_response_schema(
     assert parameters["page_size"]["schema"]["maximum"] == 100
     assert parameters["sort_order"]["schema"]["enum"] == ["asc", "desc"]
     assert response_schema["$ref"].endswith("/MovieListResponse")
+
+
+def test_frontend_origin_receives_cors_header(client: TestClient) -> None:
+    response = client.get(
+        "/health",
+        headers={"Origin": "http://localhost:5173"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
